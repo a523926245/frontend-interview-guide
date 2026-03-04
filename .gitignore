@@ -1,0 +1,22 @@
+# 依赖文件夹
+node_modules/
+vendor/
+
+# 日志文件
+*.log
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+
+# 构建产物
+dist/
+build/
+*.js.map
+*.css.map
+*.min.*
+
+# 缓存文件
+.cache/
+.temp/
+*.tmp
+*.temp

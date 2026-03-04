@@ -1,0 +1,17 @@
+:root {
+  --vp-c-brand: #4fc08d;
+  --vp-c-brand-light: #5db87e;
+  --vp-c-brand-dark: #3da36d;
+}
+
+.VPNav {
+  background-color: #1a1a1a !important;
+}
+
+.VPButton.brand {
+  background-color: #4fc08d;
+}
+
+.VPButton.brand:hover {
+  background-color: #5db87e;
+}
