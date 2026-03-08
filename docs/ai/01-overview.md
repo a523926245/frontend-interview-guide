@@ -267,3 +267,105 @@ async function search(query) {
 4. 使用 LLM 生成搜索结果摘要
 */
 ```
+
+## MCP (Model Context Protocol)
+
+### 什么是 MCP？
+
+```
+MCP = AI 模型的 "USB-C 接口"
+统一标准，让 AI 模型可以连接外部工具和数据源
+
+┌─────────────┐     ┌─────────────┐     ┌─────────────┐
+│   AI 模型    │────▶│    MCP      │ 外部工具  ────▶│  │
+│  (Claude)   │     │   Client    │     │ (数据库等)  │
+└─────────────┘     └─────────────┘     └─────────────┘
+```
+
+### MCP vs 传统 API
+
+| 特性 | 传统 API | MCP |
+|------|----------|-----|
+| 调用方式 | REST/GraphQL | JSON-RPC 2.0 |
+| 标准化 | 无标准 | 统一协议 |
+| 开发 | 每个工具单独开发 | 一次开发多处运行 |
+
+### MCP Server 示例
+
+```javascript
+// 创建 MCP Server
+import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
+import { z } from "zod";
+
+const server = new McpServer({
+  name: "weather-server",
+  version: "1.0.0"
+});
+
+// 定义工具
+server.tool(
+  "get_weather",
+  "获取城市天气",
+  { city: z.string() },
+  async ({ city }) => {
+    const res = await fetch(`https://api.weather.com?q=${city}`);
+    return { content: [{ type: "text", text: await res.text() }] };
+  }
+);
+```
+
+### 前端集成 MCP
+
+```javascript
+// 通过后端代理
+app.post('/api/mcp', async (req, res) => {
+  const { tool, args } = req.body;
+  const client = await getMcpClient();
+  const result = await client.callTool({ name: tool, arguments: args });
+  res.json(result);
+});
+```
+
+## Agent Skill
+
+### Skill vs MCP
+
+```
+MCP = 工具 (厨房的刀、锅)
+Skill = 菜谱 (如何使用工具做菜)
+
+MCP 告诉 AI 能做什么
+Skill 告诉 AI 怎么做
+```
+
+### SKILL.md 结构
+
+```yaml
+# SKILL.md 示例
+name: 代码审查技能
+description: 对代码变更进行安全和质量审查
+
+steps:
+  - name: 获取变更
+    tool: github_get_changes
+    
+  - name: 分析代码
+    tool: analyze_code
+    
+  - name: 生成报告
+    tool: generate_report
+
+constraints:
+  - 安全性问题必须标记为 blocking
+  - 每个问题必须包含修复建议
+```
+
+### Skill vs MCP vs Function Calling
+
+| 概念 | 层次 | 作用 |
+|------|------|------|
+| Function Calling | 底层 | 模型可调用的函数 |
+| MCP | 能力层 | 标准化工具连接 |
+| Skill | 方法层 | 使用工具的指导 |
+
+## 面试常考点
