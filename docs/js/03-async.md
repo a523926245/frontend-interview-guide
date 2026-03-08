@@ -51,6 +51,89 @@ console.log('5: 同步结束');
 | 宏任务 | setTimeout、setInterval、I/O、UI渲染 |
 | 微任务 | Promise.then、MutationObserver、queueMicrotask |
 
+### Node.js 事件循环（与浏览器的区别）
+
+```
+┌─────────────────────────────────────────────────────────────────┐
+│                    Node.js 事件循环阶段                           │
+├─────────────────────────────────────────────────────────────────┤
+│                                                                  │
+│   ┌───────────────────────────┐                                 │
+│   │  timers (Timer 阶段)       │  ← setTimeout, setInterval     │
+│   └───────────────┬───────────┘                                 │
+│                   ▼                                             │
+│   ┌───────────────────────────┐                                 │
+│   │ pending callbacks         │  ← 延迟的 I/O 回调              │
+│   └───────────────┬───────────┘                                 │
+│                   ▼                                             │
+│   ┌───────────────────────────┐                                 │
+│   │ idle, prepare            │  ← 内部使用                      │
+│   └───────────────┬───────────┘                                 │
+│                   ▼                                             │
+│   ┌───────────────────────────┐                                 │
+│   │ poll (轮询阶段)           │  ← I/O 操作、读取文件、socket   │
+│   └───────────────┬───────────┘                                 │
+│                   ▼                                             │
+│   ┌───────────────────────────┐                                 │
+│   │ check (检查阶段)          │  ← setImmediate                │
+│   └───────────────┬───────────┘                                 │
+│                   ▼                                             │
+│   ┌───────────────────────────┐                                 │
+│   │ close callbacks           │  ← 关闭的回调                   │
+│   └───────────────────────────┘                                 │
+│                                                                  │
+│   ┌───────────────────────────────────────────────────────────┐  │
+│   │                      微任务队列                            │  │
+│   │   process.nextTick (最高优先级)                          │  │
+│   │   Promise.then 微任务                                     │  │
+│   └───────────────────────────────────────────────────────────┘  │
+└─────────────────────────────────────────────────────────────────┘
+```
+
+**浏览器 vs Node.js 对比：**
+
+| 特性 | 浏览器 | Node.js |
+|------|--------|---------|
+| 渲染 | 有 (每 16.7ms) | 无 |
+| 阶段划分 | 简单 | 6 个阶段 |
+| 最高优先级微任务 | Promise.then | process.nextTick |
+
+**process.nextTick vs Promise.then：**
+
+```javascript
+setTimeout(() => console.log('timeout'), 0);
+Promise.resolve().then(() => console.log('promise'));
+process.nextTick(() => console.log('nextTick'));
+console.log('sync');
+
+// 输出: sync → nextTick → promise → timeout
+```
+
+**setImmediate vs setTimeout(fn, 0)：**
+
+```javascript
+setTimeout(() => console.log('timeout'), 0);
+setImmediate(() => console.log('immediate'));
+
+// Node.js 中顺序不固定，取决于系统性能
+// 但在 I/O 回调中，setImmediate 一定先执行
+```
+
+**Node.js 经典面试题：**
+
+```javascript
+const fs = require('fs');
+
+fs.readFile(__filename, () => {
+  setTimeout(() => console.log('timeout'), 0);
+  setImmediate(() => console.log('immediate'));
+});
+
+// 输出（在 readFile 回调中）：
+// immediate → timeout
+// 原因：I/O 回调在 poll 阶段 → check 阶段 → setImmediate 先执行
+```
+
 ### 经典面试题
 
 ```javascript
