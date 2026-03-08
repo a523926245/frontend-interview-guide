@@ -241,3 +241,111 @@ count.value = 1; // 需要 .value
 // 模板中自动解包
 // <div>{{ count }}</div> <!-- 不需要 count.value -->
 ```
+
+## computed 和 watch 原理
+
+### computed 计算属性
+
+```javascript
+// computed 源码简化实现
+class ComputedRefImpl {
+  constructor(getter) {
+    this._getter = getter;
+    this._value = undefined;
+    this._dirty = true; // 缓存标志
+    this.effect = effect(getter, {
+      scheduler: () => {
+        this._dirty = true; // 依赖变化时标记脏
+        trigger(this, 'value'); // 触发更新
+      }
+    });
+  }
+
+  get value() {
+    if (this._dirty) {
+      this._value = this.effect(); // 重新计算
+      this._dirty = false;
+    }
+    track(this, 'value'); // 收集依赖
+    return this._value;
+  }
+}
+
+// 使用
+const double = computed(() => count.value * 2);
+
+// 特点：
+// 1. 缓存结果，依赖不变不重算
+// 2. 懒计算，只有访问时才计算
+// 3. 依赖收集，依赖变化时标记为脏
+```
+
+### watch 监听器
+
+```javascript
+// watch 源码简化实现
+function watch(source, callback, options = {}) {
+  let oldValue;
+  
+  // 收集依赖
+  const getter = () => {
+    return source(); // 执行 source，收集依赖
+  };
+  
+  const job = () => {
+    const newValue = getter();
+    callback(newValue, oldValue);
+    oldValue = newValue;
+  };
+  
+  // 创建 effect
+  const effect = effect(getter, {
+    scheduler: () => {
+      job(); // 依赖变化时执行
+    }
+  });
+  
+  // 立即执行（immediate 选项）
+  if (options.immediate) {
+    job();
+  } else {
+    oldValue = effect(); // 获取初始值
+  }
+}
+
+// 使用
+watch(
+  () => state.count,
+  (newVal, oldVal) => {
+    console.log('count 变化了', newVal, oldVal);
+  },
+  { immediate: true }
+);
+
+// watchEffect 自动收集依赖
+function watchEffect(effect) {
+  const getter = () => {
+    effect(); // 执行副作用，自动收集依赖
+  };
+  
+  const scheduler = () => {
+    effect(); // 依赖变化时重新执行
+  };
+  
+  effect(getter, { scheduler });
+}
+
+// 使用
+watchEffect(() => {
+  console.log('count 变化了', state.count);
+});
+```
+
+### computed vs watch 对比
+
+| 特性 | computed | watch |
+|------|----------|-------|
+| 用途 | 计算新值 | 监听变化 |
+| 缓存 | 有缓存 | 无缓存 |
+| 执行时机 | 访问时 | 依赖变化时 |
+| 返回值 | 值 | 无（执行回调）|
